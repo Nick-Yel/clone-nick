@@ -118,6 +118,8 @@ const baseOverlayDependencyPackages = [
   'usehooks-ts',
   'vscode-jsonrpc',
   'which',
+  'ws',
+  '@aws-crypto/sha256-js',
   'xss',
   'yaml',
   'zod',
@@ -195,10 +197,11 @@ function main() {
       return;
     }
 
-    const changed = reconcileBuildErrors(buildResult.stderr);
+    const changed = reconcileBuildErrors(buildResult.stderr ?? '');
     if (!changed) {
-      process.stdout.write(buildResult.stdout);
-      process.stderr.write(buildResult.stderr);
+      if (buildResult.stdout) process.stdout.write(buildResult.stdout);
+      if (buildResult.stderr) process.stderr.write(buildResult.stderr);
+      if (buildResult.error) process.stderr.write(`Spawn error: ${buildResult.error.message}\n`);
       process.exit(buildResult.status ?? 1);
     }
   }
@@ -308,6 +311,7 @@ function ensureOverlayDependencies(packageNames) {
     cwd: workspaceRoot,
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
+    shell: process.platform === 'win32',
   });
 
   if (install.status !== 0) {
@@ -629,7 +633,8 @@ function runBunBuild() {
     bunArgs.push('--minify');
   }
 
-  return spawnSync('bun', bunArgs, {
+  const bunCmd = process.platform === 'win32' ? 'bun.exe' : 'bun';
+  return spawnSync(bunCmd, bunArgs, {
     cwd: workspaceRoot,
     encoding: 'utf8',
     env: {
@@ -693,7 +698,7 @@ function reconcileBuildErrors(stderrText) {
   let changed = false;
 
   for (const match of stderrText.matchAll(
-    /error: Could not resolve: "([^"]+)"[\s\S]*?\n\s+at ([^\n:]+):\d+:\d+/g,
+    /error: Could not resolve: "([^"]+)"[\s\S]*?\n\s+at ([^\n]+):\d+:\d+/g,
   )) {
     const specifier = match[1];
     const importer = match[2];
