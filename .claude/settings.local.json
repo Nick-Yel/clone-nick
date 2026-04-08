@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node scripts/build-cli.mjs)",
+      "Bash(echo \"exit $?\")",
+      "Read(//tmp/**)"
+    ]
+  }
+}
